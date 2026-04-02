@@ -425,26 +425,23 @@ function handleSkip(){setSkip(focusedDay,true);renderSummary();renderWeekChips()
 function handleUnskip(){setSkip(focusedDay,false);renderSummary();renderWeekChips();renderDayPanel()}
 
 
-// ── MONTH VIEW (category color-coded days) ──
+// ── MONTH VIEW ──
 function renderMonthView(){
   document.getElementById("month-headers").innerHTML=
     DAYS_L.map(d=>`<div class="text-center text-[10px] font-bold text-gray-400 py-1">${d}</div>`).join("");
   const days=getMonthDays(currentDate);
   document.getElementById("month-grid").innerHTML=days.map(day=>{
-    const tod=isToday(day),worked=hasWorkout(day),dimmed=!isSameMonth(day,currentDate);
-    const skip=isSkipped(day),wks=getDayWorkouts(day);
-    // primary category = first category in the day's workouts
-    const primaryCat=wks.length?wks[0].category:null;
-    const bg=worked&&primaryCat?`background:${CAT_COLOR[primaryCat]}18`
-             :skip?"background:#fffbeb":"background:#fff";
-    const border=worked&&primaryCat?`border:1.5px solid ${CAT_COLOR[primaryCat]}44`
-                :skip?"border:1.5px solid #fcd34d":"border:1.5px solid #f1f5f9";
-    const numColor=tod?"color:#0053e2":worked&&primaryCat?`color:${CAT_COLOR[primaryCat]}`:skip?"color:#f59e0b":"color:#374151";
+    const tod=isToday(day),worked=hasWorkout(day),dimmed=!isSameMonth(day,currentDate),skip=isSkipped(day);
+    const wks=getDayWorkouts(day);
+    // mirror exact same colour logic as week chips
+    const bg   =worked?"#f0fdf4" :skip?"#fffbeb":"#f8fafc";
+    const bdr  =worked?"#86efac" :skip?"#fcd34d":"#f1f5f9";
+    const numClr=tod ?"#0053e2" :worked?"#2a8703":skip?"#f59e0b":"#374151";
     return`<button onclick="openModal('${dateKey(day)}')"
-      style="${bg};${border}" aria-label="${fmt(day,"EEEE")} ${day.getDate()}"
+      style="background:${bg};border:1.5px solid ${bdr}" aria-label="${fmt(day,"EEEE")} ${day.getDate()}"
       class="rounded-2xl flex flex-col items-center justify-center min-h-[3.2rem] gap-0.5 cursor-pointer transition-all active:scale-90
         ${dimmed?"opacity-20":""} ${tod?"ring-2 ring-primary ring-offset-1":""} hover:shadow-md">
-      <span style="${numColor}" class="font-black text-sm leading-none">${day.getDate()}</span>
+      <span style="color:${numClr}" class="font-black text-sm leading-none">${day.getDate()}</span>
       <div class="flex gap-0.5 min-h-[5px] mt-0.5">${worked?catDots(wks):skip?'<span class="text-[8px]">⊘</span>':""}</div>
     </button>`;
   }).join("");
