@@ -124,6 +124,7 @@
     </div>
     <div class="px-5 py-4 space-y-4">
       <div id="modal-workouts" class="space-y-2"></div>
+      <div id="modal-skip-row"></div>
       <div>
         <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Add Workout</p>
         <div id="modal-add" class="space-y-1.5"></div>
@@ -162,8 +163,8 @@ const WORKOUT_HIERARCHY = {
   "Core":      ["Dead Bug","Farmers Walk","Side Plank","Plank","Other"],
 };
 const CARDIO_ITEMS=["Stairs","10K"];
-const CAT_COLOR={"Upper Body":"#0053e2","Legs":"#7c3aed","Core":"#d97706","Cardio":"#ea1100"};
-const CAT_ICON ={"Upper Body":"💪","Legs":"🦵","Core":"🔥","Cardio":"🏃"};
+const CAT_COLOR={"Upper Body":"#0053e2","Legs":"#7c3aed","Core":"#d97706","Cardio":"#ea1100","Done":"#2a8703"};
+const CAT_ICON ={"Upper Body":"💪","Legs":"🦵","Core":"🔥","Cardio":"🏃","Done":"✅"};
 const WEIGHT_EXERCISES=Object.entries(WORKOUT_HIERARCHY)
   .filter(([c])=>c!=="Cardio").flatMap(([,es])=>es.filter(e=>e!=="Other"));
 const DAYS_L=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
@@ -217,6 +218,9 @@ function removeWorkout(d,name){
 // ── SKIP STORE ──
 const isSkipped=d=>!!load("wt_skips")[dateKey(d)];
 function setSkip(d,on){const s=load("wt_skips");if(on)s[dateKey(d)]=true;else delete s[dateKey(d)];save("wt_skips",s)}
+
+// ── DONE HELPER ──
+const isMarkedDone=d=>getDayWorkouts(d).some(w=>w.name==="Done");
 
 // ── BODY MAP ──
 function getBodyMap(wks){
@@ -309,6 +313,17 @@ function buildCardioSection(wks,isModal){
   return`<div class="grid grid-cols-2 gap-1.5 pl-1 mb-1.5">${buttons}</div>`;
 }
 function buildAddSection(wks,openCat,isModal){
+  const done=wks.some(w=>w.name==="Done");
+  const onToggle=isModal?"handleModalToggleDone()":"handleWeekToggleDone()";
+  const markDoneBtn=`
+    <button onclick="${onToggle}" aria-pressed="${done}"
+      class="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl font-bold text-sm transition-all active:scale-95 mb-3
+        ${done?"bg-success text-white shadow-sm":"bg-green-50 border-2 border-dashed border-green-200 text-success hover:bg-green-100"}">
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+      </svg>
+      ${done?"Marked as Done ✔":"Mark as Done"}
+    </button>`;
   const onAdd=(ex,cat)=>isModal?`handleModalAdd('${ex}','${cat}')`:`handleWeekAdd('${ex}','${cat}')`;
   const onAcc=cat=>isModal?`toggleModalAcc('${cat}')`:`toggleWeekAcc('${cat}')`;
   const catHtml=Object.entries(WORKOUT_HIERARCHY).map(([cat,exercises])=>{
@@ -345,7 +360,7 @@ function buildAddSection(wks,openCat,isModal){
       </div>
     </div>`;
   }).join("");
-  return catHtml+buildCardioSection(wks,isModal);
+  return markDoneBtn+catHtml+buildCardioSection(wks,isModal);
 }
 
 // ── DAY PANEL ──
@@ -423,6 +438,18 @@ function handleWeekRemove(name){removeWorkout(focusedDay,name);renderSummary();r
 function toggleWeekAcc(cat){expandedCat=expandedCat===cat?null:cat;renderDayPanel()}
 function handleSkip(){setSkip(focusedDay,true);renderSummary();renderWeekChips();renderDayPanel()}
 function handleUnskip(){setSkip(focusedDay,false);renderSummary();renderWeekChips();renderDayPanel()}
+function handleWeekToggleDone(){
+  if(isMarkedDone(focusedDay))removeWorkout(focusedDay,"Done");
+  else addWorkout(focusedDay,{name:"Done",category:"Done"});
+  renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel();
+}
+function handleModalSkip(){setSkip(selectedDate,true);renderModal();}
+function handleModalUnskip(){setSkip(selectedDate,false);renderModal();}
+function handleModalToggleDone(){
+  if(isMarkedDone(selectedDate))removeWorkout(selectedDate,"Done");
+  else addWorkout(selectedDate,{name:"Done",category:"Done"});
+  renderModal();
+}
 
 
 // ── MONTH VIEW ──
@@ -463,21 +490,44 @@ function closeModal(e){
 function renderModal(){
   if(!selectedDate)return;
   const wks=getDayWorkouts(selectedDate);
+  const skip=isSkipped(selectedDate);
+  const isRest=wks.length===0;
+  // desc
+  const desc=wks.length?`${wks.length} workout${wks.length>1?"s":""} logged`
+    :skip?"Marked as skipped":"No workouts yet";
   document.getElementById("modal-title").textContent=`${fmt(selectedDate,"EEEE")}, ${fmt(selectedDate,"MMM")} ${selectedDate.getDate()}`;
-  document.getElementById("modal-desc").textContent=wks.length?`${wks.length} workout${wks.length>1?"s":""} logged`:"No workouts yet";
-  document.getElementById("modal-workouts").innerHTML=wks.map(w=>`
-    <div class="flex items-center justify-between rounded-2xl px-3 py-2.5 border border-gray-100 bg-gray-50">
+  document.getElementById("modal-desc").textContent=desc;
+  // workout chips — show Done entry with special green banner
+  document.getElementById("modal-workouts").innerHTML=wks.map(w=>{
+    const isDone=w.name==="Done";
+    return`<div class="flex items-center justify-between rounded-2xl px-3 py-2.5 border
+      ${isDone?"border-green-200 bg-green-50":"border-gray-100 bg-gray-50"}">
       <div>
-        <p class="text-sm font-bold text-gray-900">${w.name}</p>
-        <p class="text-xs font-semibold" style="color:${CAT_COLOR[w.category]}">${CAT_ICON[w.category]} ${w.category}</p>
+        <p class="text-sm font-bold ${isDone?"text-success":"text-gray-900"}">${isDone?"✅ Worked out today":w.name}</p>
+        ${!isDone?`<p class="text-xs font-semibold" style="color:${CAT_COLOR[w.category]}">${CAT_ICON[w.category]} ${w.category}</p>`:""}
       </div>
       <button onclick="handleModalRemove('${w.name}')" aria-label="Remove ${w.name}"
-        class="h-8 w-8 flex items-center justify-center rounded-full hover:bg-red-50 text-red-300 hover:text-red-500 transition-colors">
+        class="h-8 w-8 flex items-center justify-center rounded-full transition-colors
+          ${isDone?"hover:bg-green-100 text-green-300 hover:text-green-600":"hover:bg-red-50 text-red-300 hover:text-red-500"}">
         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>
         </svg>
       </button>
-    </div>`).join("");
+    </div>`;
+  }).join("");
+  // skip row — mirrors week panel (only when no specific workouts logged)
+  const skipBtn=`<button onclick="handleModalSkip()"
+    class="flex items-center gap-1.5 text-xs font-bold text-gray-500 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 hover:bg-gray-100 transition-colors active:scale-95">
+    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M4.93 4.93l14.14 14.14"/>
+    </svg>Skip Day</button>`;
+  const unskipBtn=`<button onclick="handleModalUnskip()"
+    class="flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 hover:bg-amber-100 transition-colors active:scale-95">
+    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+    </svg>Remove Skip</button>`;
+  document.getElementById("modal-skip-row").innerHTML=
+    isRest?`<div class="flex gap-2 pt-1">${skip?unskipBtn:skipBtn}</div>`:"";
   document.getElementById("modal-add").innerHTML=buildAddSection(wks,expandedCatModal,true);
 }
 function handleModalAdd(name,cat){addWorkout(selectedDate,{name,category:cat});renderModal()}
