@@ -259,14 +259,20 @@ function renderSummary(){
 // ── WEEK LEGEND (scoped to focused day only) ──
 function renderWeekLegend(){
   const wks=getDayWorkouts(focusedDay);
-  // non-cardio: one pill per category; cardio: one pill per exercise name
-  const catPills=[...new Set(wks.filter(w=>w.category!=="Cardio").map(w=>w.category))]
+  const realWks=wks.filter(w=>w.name!=="Done"); // exclude the Done sentinel
+  const showDoneOnly=wks.some(w=>w.name==="Done")&&realWks.length===0;
+  // if real workouts exist: show their categories; if only Done: show Done pill
+  const catPills=[...new Set(realWks.filter(w=>w.category!=="Cardio").map(w=>w.category))]
     .map(c=>`<span class="flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1"
         style="background:${CAT_COLOR[c]}18;color:${CAT_COLOR[c]}">${CAT_ICON[c]} ${c}</span>`);
-  const cardioPills=wks.filter(w=>w.category==="Cardio")
+  const cardioPills=realWks.filter(w=>w.category==="Cardio")
     .map(w=>`<span class="flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1"
         style="background:${CAT_COLOR.Cardio}18;color:${CAT_COLOR.Cardio}">${CAT_ICON.Cardio} ${w.name}</span>`);
-  const all=[...catPills,...cardioPills];
+  const donePill=showDoneOnly
+    ?[`<span class="flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1"
+        style="background:#2a870318;color:#2a8703">✅ Done</span>`]
+    :[];
+  const all=[...catPills,...cardioPills,...donePill];
   document.getElementById("week-legend").innerHTML=all.length
     ?all.join("")
     :`<span class="text-[11px] text-gray-400 italic">No workouts for this day</span>`;
