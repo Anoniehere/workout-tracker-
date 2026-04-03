@@ -433,7 +433,12 @@ function selectDay(key){
   const[y,m,d]=key.split("-").map(Number);focusedDay=new Date(y,m-1,d);expandedCat=null;
   renderWeekChips();renderWeekLegend();renderDayPanel();
 }
-function handleWeekAdd(name,cat){addWorkout(focusedDay,{name,category:cat});renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel()}
+function handleWeekAdd(name,cat){
+  addWorkout(focusedDay,{name,category:cat});
+  // auto-mark Done when any workout is logged
+  if(!isMarkedDone(focusedDay))addWorkout(focusedDay,{name:"Done",category:"Done"});
+  renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel();
+}
 function handleWeekRemove(name){removeWorkout(focusedDay,name);renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel()}
 function toggleWeekAcc(cat){expandedCat=expandedCat===cat?null:cat;renderDayPanel()}
 function handleSkip(){setSkip(focusedDay,true);renderSummary();renderWeekChips();renderDayPanel()}
@@ -530,7 +535,12 @@ function renderModal(){
     isRest?`<div class="flex gap-2 pt-1">${skip?unskipBtn:skipBtn}</div>`:"";
   document.getElementById("modal-add").innerHTML=buildAddSection(wks,expandedCatModal,true);
 }
-function handleModalAdd(name,cat){addWorkout(selectedDate,{name,category:cat});renderModal()}
+function handleModalAdd(name,cat){
+  addWorkout(selectedDate,{name,category:cat});
+  // auto-mark Done when any workout is logged
+  if(!isMarkedDone(selectedDate))addWorkout(selectedDate,{name:"Done",category:"Done"});
+  renderModal();
+}
 function handleModalRemove(name){removeWorkout(selectedDate,name);renderModal()}
 function toggleModalAcc(cat){expandedCatModal=expandedCatModal===cat?null:cat;renderModal()}
 
@@ -548,7 +558,7 @@ function closeWeights(e){
 function renderWeightList(){
   const w=load("wt_weights");
   document.getElementById("weight-list").innerHTML=WEIGHT_EXERCISES.map(ex=>{
-    const r=w[ex]||{weight:"",unit:"kg"};
+    const r=w[ex]||{weight:"",unit:"lbs"};
     return`<div class="flex items-center gap-2">
       <span class="text-sm font-semibold text-gray-700 flex-1 truncate">${ex}</span>
       <input type="number" min="0" placeholder="0" value="${r.weight}" aria-label="${ex} weight"
@@ -556,14 +566,14 @@ function renderWeightList(){
         class="w-20 h-8 text-sm text-center border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 font-semibold"/>
       <button onclick="toggleWtUnit('${ex}')"
         class="h-8 w-10 text-[11px] rounded-xl font-bold transition-colors flex-shrink-0
-          ${r.unit==="lbs"?"bg-gray-100 text-gray-600 border border-gray-200":"bg-primary text-white"}">
+          ${r.unit==="kg"?"bg-gray-100 text-gray-600 border border-gray-200":"bg-primary text-white"}">
         ${r.unit}
       </button>
     </div>`;
   }).join("");
 }
-function setWt(ex,val){const w=load("wt_weights");if(!w[ex])w[ex]={weight:0,unit:"kg"};w[ex].weight=Number(val);save("wt_weights",w)}
-function toggleWtUnit(ex){const w=load("wt_weights");if(!w[ex])w[ex]={weight:0,unit:"kg"};w[ex].unit=w[ex].unit==="kg"?"lbs":"kg";save("wt_weights",w);renderWeightList()}
+function setWt(ex,val){const w=load("wt_weights");if(!w[ex])w[ex]={weight:0,unit:"lbs"};w[ex].weight=Number(val);save("wt_weights",w)}
+function toggleWtUnit(ex){const w=load("wt_weights");if(!w[ex])w[ex]={weight:0,unit:"lbs"};w[ex].unit=w[ex].unit==="kg"?"lbs":"kg";save("wt_weights",w);renderWeightList()}
 
 // ── NAVIGATION ──
 function navigate(dir){
