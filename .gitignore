@@ -1,0 +1,13 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Backup / drafts — original prototype file kept locally, not in repo
+workout-tracker.html
+
+# Editor
+.vscode/
+.idea/
+
+# Misc
+*.log
