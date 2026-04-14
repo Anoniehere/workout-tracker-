@@ -169,8 +169,8 @@ const WORKOUT_HIERARCHY = {
   "Core":      ["Dead Bug","Farmers Walk","Side Plank","Plank","Other"],
 };
 const CARDIO_ITEMS=["Stairs","10K"];
-const CAT_COLOR={"Upper Body":"#0053e2","Legs":"#7c3aed","Core":"#d97706","Cardio":"#ea1100","Done":"#2a8703"};
-const CAT_ICON ={"Upper Body":"💪","Legs":"🦵","Core":"🔥","Cardio":"🏃","Done":"✅"};
+const CAT_COLOR={"Upper Body":"#0053e2","Legs":"#7c3aed","Core":"#d97706","Cardio":"#ea1100","Done":"#2a8703","Other":"#6b7280"};
+const CAT_ICON ={"Upper Body":"💪","Legs":"🦵","Core":"🔥","Cardio":"🏃","Done":"✅","Other":"🏋️"};
 const WEIGHT_EXERCISES=Object.entries(WORKOUT_HIERARCHY)
   .filter(([c])=>c!=="Cardio").flatMap(([,es])=>es.filter(e=>e!=="Other"));
 const DAYS_L=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
@@ -262,6 +262,25 @@ function parseNaturalLanguage(text){
   return found;
 }
 
+// ── FALLBACK: treat unrecognised English words as custom "Other" workouts ──
+const STOP_WORDS=new Set([
+  'i','a','an','the','and','or','but','so','yet','did','do','does','doing',
+  'was','were','am','is','are','had','have','has','got','get','been','be',
+  'at','in','on','to','for','of','up','by','as','my','with','some','bit',
+  'little','lot','good','nice','great','just','then','also','today','went',
+  'yesterday','gym','workout','training','session','exercise','bit','few',
+  'really','very','super','heavy','light','hard','easy','long','short','quick',
+]);
+
+function extractFallbackWords(text){
+  return [...new Set(
+    text.toLowerCase()
+      .replace(/[^a-z\s]/g,'')
+      .split(/\s+/)
+      .filter(w=>w.length>=3 && /^[a-z]+$/.test(w) && !STOP_WORDS.has(w))
+  )].map(w=>({name:w.charAt(0).toUpperCase()+w.slice(1),category:'Other'}));
+}
+
 function buildNLSection(){
   const chips=nlPreview.map(p=>
     `<span class="flex items-center gap-1 text-[11px] font-bold rounded-full px-2.5 py-1"
@@ -272,7 +291,7 @@ function buildNLSection(){
 
   const replyBlock=nlPreview.length
     ?`<div class="ai-reply mt-2.5 p-3">
-        <p class="text-[11px] font-bold text-gray-700 mb-1.5">Got it! Here's what I found 👇</p>
+        <p class="text-[11px] font-bold text-gray-700 mb-1.5">${nlPreview.every(p=>p.category==='Other')?'Added as custom workouts 👇':'Got it! Here\'s what I found 👇'}</p>
         <div class="flex flex-wrap gap-1.5 mb-3">${chips}</div>
         <div class="flex gap-2">
           <button onclick="handleNlConfirm()" aria-label="Log workouts"
@@ -312,7 +331,7 @@ function buildNLSection(){
             class="w-9 h-9 flex items-center justify-center text-white rounded-[14px] transition-all active:scale-90 flex-shrink-0"
             style="background:#0053e2">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18m0 0l-6-6m6 6l-6 6"/>
             </svg>
           </button>
         </div>
@@ -329,7 +348,10 @@ function handleNlParse(){
   const text=el.value.trim();
   const wks=getDayWorkouts(focusedDay);
   const parsed=parseNaturalLanguage(text);
-  nlPreview=parsed.filter(p=>!wks.find(w=>w.name===p.name));
+  let matched=parsed.filter(p=>!wks.find(w=>w.name===p.name));
+  // Fallback: no alias matched → extract valid English words as custom "Other"
+  if(!matched.length) matched=extractFallbackWords(text).filter(p=>!wks.find(w=>w.name===p.name));
+  nlPreview=matched;
   nlLastQuery=text;
   renderDayPanel();
   setTimeout(()=>{const i=document.getElementById('nl-input');if(i)i.value=text;},0);
