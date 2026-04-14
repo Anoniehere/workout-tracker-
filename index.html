@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Workout Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{primary:"#0053e2","primary-d":"#003eb5",success:"#2a8703",destructive:"#ea1100"}}}}</script>
+  <style>
+    *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f4f8}
+    ::-webkit-scrollbar{width:3px;height:3px}
+    ::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:2px}
+    .glass{background:rgba(255,255,255,.13);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+    .card{background:#fff;border-radius:20px;box-shadow:0 2px 16px rgba(0,0,0,.07)}
+    /* chip states */
+    .chip-sel{background:#0053e2;box-shadow:0 4px 14px rgba(0,83,226,.35)}
+    .chip-worked:not(.chip-sel){background:#f0fdf4;border:1.5px solid #86efac}
+    .chip-skip:not(.chip-sel){background:#fffbeb;border:1.5px solid #fcd34d}
+    .chip-today:not(.chip-sel){border:2px solid rgba(0,83,226,.4);background:#fff}
+    .chip-rest{background:#f8fafc;border:1.5px solid #f1f5f9}
+    /* accordion */
+    .acc{overflow:hidden;transition:max-height .22s ease,opacity .18s ease;max-height:0;opacity:0}
+    .acc.open{max-height:400px;opacity:1}
+    .chev{transition:transform .2s}.chev.open{transform:rotate(90deg)}
+    /* animations */
+    @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .rise{animation:rise .2s ease-out both}
+    @keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .sheet-up{animation:sheetUp .28s cubic-bezier(.32,0,.15,1) both}
+    /* progress ring */
+    .ring-track{stroke:#ffffff22}
+    .ring-fill{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+    /* ── AI LOG ── */
+    .ai-panel{background:linear-gradient(135deg,#f5f3ff,#eff6ff);border:1.5px solid #ddd6fe}
+    @keyframes aiPulse{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,.15)}50%{box-shadow:0 0 0 5px rgba(124,58,237,0)}}
+    .ai-pulse{animation:aiPulse 2.4s ease infinite}
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+<div id="app" class="w-full max-w-sm min-h-screen bg-[#f0f4f8] flex flex-col">
+
+  <!-- ═══ HERO HEADER ═══ -->
+  <div class="bg-gradient-to-br from-[#0053e2] to-[#003eb5] px-5 pt-6 pb-5 rounded-b-[32px] shadow-lg shadow-primary/20">
+    <div class="flex items-start justify-between">
+      <div>
+        <p class="text-white/60 text-xs font-semibold uppercase tracking-widest mb-0.5">Weekly Progress</p>
+        <h1 class="text-white text-2xl font-bold tracking-tight leading-tight">Workout<br>Tracker</h1>
+      </div>
+      <div class="relative flex items-center justify-center w-16 h-16">
+        <svg class="w-16 h-16 -rotate-90" viewBox="0 0 56 56">
+          <circle class="ring-track" cx="28" cy="28" r="23" fill="none" stroke-width="4"/>
+          <circle id="ring-fill" class="ring-fill" cx="28" cy="28" r="23" fill="none" stroke-width="4"
+            stroke-dasharray="144.5" stroke-dashoffset="144.5"/>
+        </svg>
+        <div class="absolute flex flex-col items-center">
+          <span id="streak-count" class="text-white text-lg font-bold leading-none">0</span>
+          <span class="text-white/50 text-[9px] font-semibold">/7</span>
+        </div>
+      </div>
+    </div>
+    <div id="streak-dots" class="flex gap-1.5 mt-4"></div>
+    <div class="flex items-center justify-between mt-4">
+      <button onclick="navigate(-1)" aria-label="Previous"
+        class="glass h-8 w-8 flex items-center justify-center rounded-xl active:scale-90 transition-all">
+        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+      </button>
+      <h2 id="nav-label" class="text-white/80 text-xs font-bold uppercase tracking-widest"></h2>
+      <button onclick="navigate(1)" aria-label="Next"
+        class="glass h-8 w-8 flex items-center justify-center rounded-xl active:scale-90 transition-all">
+        <svg class="h-4 w-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ WEEK VIEW ═══ -->
+  <div id="week-view" class="flex flex-col gap-3 px-4 pt-4">
+    <div id="chip-strip" class="flex gap-1.5"></div>
+    <div id="week-legend" class="flex flex-wrap gap-1.5 min-h-[22px]"></div>
+    <div id="day-panel"></div>
+  </div>
+
+  <!-- ═══ MONTH VIEW ═══ -->
+  <div id="month-view" class="hidden px-4 pt-4 pb-2">
+    <div id="month-headers" class="grid grid-cols-7 gap-1 mb-1"></div>
+    <div id="month-grid" class="grid grid-cols-7 gap-1.5"></div>
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <div class="mt-auto px-4 pb-8 pt-3 space-y-2">
+    <button onclick="toggleView()"
+      class="w-full flex items-center justify-center gap-1.5 text-xs text-gray-400 hover:text-primary py-1.5 rounded-xl hover:bg-white transition-all">
+      <svg id="toggle-icon" class="h-3 w-3 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+      </svg>
+      <span id="toggle-label">Month view</span>
+    </button>
+    <button onclick="openWeights()"
+      class="w-full flex items-center justify-center gap-2 card py-2.5 text-sm font-semibold text-gray-600 hover:text-primary transition-colors">
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>
+        <line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/>
+      </svg>
+      Track Weights
+    </button>
+  </div>
+</div>
+
+<!-- ═══ MONTH MODAL (bottom sheet) ═══ -->
+<div id="modal-overlay" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/50"
+  style="backdrop-filter:blur(4px)" onclick="closeModal(event)">
+  <div class="sheet-up relative bg-white w-full max-w-sm rounded-t-3xl max-h-[88vh] overflow-y-auto shadow-2xl pb-8"
+    onclick="event.stopPropagation()">
+    <div class="flex justify-center pt-3 pb-1"><div class="w-10 h-1 bg-gray-200 rounded-full"></div></div>
+    <div class="px-5 pt-2 pb-3 border-b border-gray-100">
+      <h2 id="modal-title" class="text-base font-bold text-gray-900"></h2>
+      <p id="modal-desc" class="text-xs text-gray-400 mt-0.5"></p>
+      <button onclick="closeModal()" aria-label="Close"
+        class="absolute top-4 right-4 h-8 w-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
+        <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="px-5 py-4 space-y-4">
+      <div id="modal-workouts" class="space-y-2"></div>
+      <div id="modal-skip-row"></div>
+      <div>
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Add Workout</p>
+        <div id="modal-add" class="space-y-1.5"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ WEIGHTS SHEET (bottom sheet) ═══ -->
+<div id="weights-overlay" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/50"
+  style="backdrop-filter:blur(4px)" onclick="closeWeights(event)">
+  <div class="sheet-up relative bg-white w-full max-w-sm rounded-t-3xl shadow-2xl pb-10 max-h-[75vh] overflow-y-auto"
+    onclick="event.stopPropagation()">
+    <div class="flex justify-center pt-3 pb-1"><div class="w-10 h-1 bg-gray-200 rounded-full"></div></div>
+    <div class="px-5 pt-2 pb-3 border-b border-gray-100 flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-bold text-gray-900">⚖️ Weight Log</h2>
+        <p class="text-xs text-gray-400 mt-0.5">Your working weights per exercise</p>
+      </div>
+      <button onclick="closeWeights()" aria-label="Close"
+        class="h-8 w-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
+        <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="px-5 py-4 space-y-3" id="weight-list"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──
+const WORKOUT_HIERARCHY = {
+  "Upper Body":["Chest Press","Back","Lat Pulldown","Shoulder Press"],
+  "Legs":      ["Sumo Squat","RDL","Hip Thrust","Leg Press","Leg Extension","Abductors","Leg Curl","Cable Kicks"],
+  "Core":      ["Dead Bug","Farmers Walk","Side Plank","Plank","Other"],
+};
+const CARDIO_ITEMS=["Stairs","10K"];
+const CAT_COLOR={"Upper Body":"#0053e2","Legs":"#7c3aed","Core":"#d97706","Cardio":"#ea1100","Done":"#2a8703"};
+const CAT_ICON ={"Upper Body":"💪","Legs":"🦵","Core":"🔥","Cardio":"🏃","Done":"✅"};
+const WEIGHT_EXERCISES=Object.entries(WORKOUT_HIERARCHY)
+  .filter(([c])=>c!=="Cardio").flatMap(([,es])=>es.filter(e=>e!=="Other"));
+const DAYS_L=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const DAYS_1=["M","T","W","T","F","S","S"];
+
+// ── NATURAL LANGUAGE PARSER ──
+// Aliases sorted longest-first at parse time so "shoulder press" beats "shoulder".
+const NL_ALIASES=[
+  {p:'chest press',   r:[{n:'Chest Press',  c:'Upper Body'}]},
+  {p:'bench press',   r:[{n:'Chest Press',  c:'Upper Body'}]},
+  {p:'lat pulldown',  r:[{n:'Lat Pulldown', c:'Upper Body'}]},
+  {p:'lat pull',      r:[{n:'Lat Pulldown', c:'Upper Body'}]},
+  {p:'shoulder press',r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'overhead press',r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'military press',r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'hip thrust',    r:[{n:'Hip Thrust',   c:'Legs'}]},
+  {p:'glute bridge',  r:[{n:'Hip Thrust',   c:'Legs'}]},
+  {p:'leg press',     r:[{n:'Leg Press',    c:'Legs'}]},
+  {p:'leg extension', r:[{n:'Leg Extension',c:'Legs'}]},
+  {p:'leg curl',      r:[{n:'Leg Curl',     c:'Legs'}]},
+  {p:'cable kicks',   r:[{n:'Cable Kicks',  c:'Legs'}]},
+  {p:'cable kick',    r:[{n:'Cable Kicks',  c:'Legs'}]},
+  {p:'sumo squat',    r:[{n:'Sumo Squat',   c:'Legs'}]},
+  {p:'dead bug',      r:[{n:'Dead Bug',     c:'Core'}]},
+  {p:'side plank',    r:[{n:'Side Plank',   c:'Core'}]},
+  {p:'farmers walk',  r:[{n:'Farmers Walk', c:'Core'}]},
+  {p:'farmer walk',   r:[{n:'Farmers Walk', c:'Core'}]},
+  {p:'stair climber', r:[{n:'Stairs',       c:'Cardio'}]},
+  {p:'stairmaster',   r:[{n:'Stairs',       c:'Cardio'}]},
+  {p:'upper body',    r:[{n:'Chest Press',c:'Upper Body'},{n:'Back',c:'Upper Body'},{n:'Lat Pulldown',c:'Upper Body'},{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'push pull',     r:[{n:'Chest Press',c:'Upper Body'},{n:'Back',c:'Upper Body'},{n:'Lat Pulldown',c:'Upper Body'},{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'push day',      r:[{n:'Chest Press',c:'Upper Body'},{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'pull day',      r:[{n:'Back',c:'Upper Body'},{n:'Lat Pulldown',c:'Upper Body'}]},
+  {p:'leg day',       r:[{n:'Sumo Squat',c:'Legs'},{n:'RDL',c:'Legs'},{n:'Hip Thrust',c:'Legs'},{n:'Leg Press',c:'Legs'}]},
+  {p:'core day',      r:[{n:'Plank',c:'Core'},{n:'Dead Bug',c:'Core'},{n:'Side Plank',c:'Core'}]},
+  {p:'bench',         r:[{n:'Chest Press',  c:'Upper Body'}]},
+  {p:'chest',         r:[{n:'Chest Press',  c:'Upper Body'}]},
+  {p:'back',          r:[{n:'Back',         c:'Upper Body'}]},
+  {p:'lats',          r:[{n:'Lat Pulldown', c:'Upper Body'}]},
+  {p:'shoulders',     r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'shoulder',      r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'delts',         r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'ohp',           r:[{n:'Shoulder Press',c:'Upper Body'}]},
+  {p:'sumo',          r:[{n:'Sumo Squat',   c:'Legs'}]},
+  {p:'squats',        r:[{n:'Sumo Squat',   c:'Legs'}]},
+  {p:'squat',         r:[{n:'Sumo Squat',   c:'Legs'}]},
+  {p:'rdl',           r:[{n:'RDL',          c:'Legs'}]},
+  {p:'deadlift',      r:[{n:'RDL',          c:'Legs'}]},
+  {p:'romanian',      r:[{n:'RDL',          c:'Legs'}]},
+  {p:'glutes',        r:[{n:'Hip Thrust',   c:'Legs'}]},
+  {p:'glute',         r:[{n:'Hip Thrust',   c:'Legs'}]},
+  {p:'hamstrings',    r:[{n:'Leg Curl',     c:'Legs'}]},
+  {p:'hamstring',     r:[{n:'Leg Curl',     c:'Legs'}]},
+  {p:'hams',          r:[{n:'Leg Curl',     c:'Legs'}]},
+  {p:'quads',         r:[{n:'Leg Extension',c:'Legs'}]},
+  {p:'quad',          r:[{n:'Leg Extension',c:'Legs'}]},
+  {p:'abductors',     r:[{n:'Abductors',    c:'Legs'}]},
+  {p:'abductor',      r:[{n:'Abductors',    c:'Legs'}]},
+  {p:'legs',          r:[{n:'Sumo Squat',c:'Legs'},{n:'RDL',c:'Legs'},{n:'Hip Thrust',c:'Legs'},{n:'Leg Press',c:'Legs'}]},
+  {p:'plank',         r:[{n:'Plank',        c:'Core'}]},
+  {p:'farmers',       r:[{n:'Farmers Walk', c:'Core'}]},
+  {p:'core',          r:[{n:'Plank',c:'Core'},{n:'Dead Bug',c:'Core'}]},
+  {p:'abs',           r:[{n:'Plank',c:'Core'},{n:'Dead Bug',c:'Core'}]},
+  {p:'stairs',        r:[{n:'Stairs',       c:'Cardio'}]},
+  {p:'stair',         r:[{n:'Stairs',       c:'Cardio'}]},
+  {p:'10k',           r:[{n:'10K',          c:'Cardio'}]},
+  {p:'running',       r:[{n:'10K',          c:'Cardio'}]},
+  {p:'jogging',       r:[{n:'10K',          c:'Cardio'}]},
+  {p:'treadmill',     r:[{n:'10K',          c:'Cardio'}]},
+  {p:'cardio',        r:[{n:'10K',          c:'Cardio'}]},
+  {p:'ran',           r:[{n:'10K',          c:'Cardio'}]},
+  {p:'run',           r:[{n:'10K',          c:'Cardio'}]},
+  {p:'jog',           r:[{n:'10K',          c:'Cardio'}]},
+];
+
+function parseNaturalLanguage(text){
+  const lower=text.toLowerCase();
+  const found=[],seen=new Set();
+  const sorted=[...NL_ALIASES].sort((a,b)=>b.p.length-a.p.length);
+  let remaining=lower;
+  for(const alias of sorted){
+    if(remaining.includes(alias.p)){
+      remaining=remaining.split(alias.p).join(' ');
+      for(const e of alias.r){
+        if(!seen.has(e.n)){seen.add(e.n);found.push({name:e.n,category:e.c});}
+      }
+    }
+  }
+  return found;
+}
+
+function buildNLSection(){
+  const chips=nlPreview.map(p=>
+    `<span class="flex items-center gap-1 text-[11px] font-bold rounded-full px-2.5 py-1"
+      style="background:${CAT_COLOR[p.category]}18;color:${CAT_COLOR[p.category]}">
+      ${CAT_ICON[p.category]} ${p.name}
+    </span>`
+  ).join('');
+
+  const resultBlock=nlPreview.length
+    ?`<div class="mt-2.5 p-2.5 rounded-xl bg-white border border-purple-100">
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">Detected 👇</p>
+        <div class="flex flex-wrap gap-1.5 mb-2.5">${chips}</div>
+        <div class="flex gap-2">
+          <button onclick="handleNlConfirm()" aria-label="Log workouts"
+            class="flex-1 py-2 text-[11px] font-bold text-white rounded-xl active:scale-95 transition-all"
+            style="background:#7c3aed">
+            ✅ Log ${nlPreview.length} workout${nlPreview.length>1?'s':''}
+          </button>
+          <button onclick="handleNlClear()" aria-label="Clear"
+            class="px-3 py-2 text-[11px] font-bold text-gray-500 bg-gray-100 rounded-xl hover:bg-gray-200 active:scale-95 transition-all">
+            ✕
+          </button>
+        </div>
+      </div>`
+    :nlLastQuery
+      ?`<p class="text-[11px] text-amber-600 mt-2 italic">
+          🤔 Couldn't match anything — try "chest", "legs", "rdl", "cardio"…
+        </p>`
+      :'';
+
+  return `<div class="ai-panel ai-pulse rounded-2xl p-3 mb-3">
+    <div class="flex items-center gap-1.5 mb-2">
+      <span class="text-sm">✨</span>
+      <span class="text-[10px] font-black uppercase tracking-widest" style="color:#7c3aed">AI Log</span>
+      <span class="text-[10px] text-gray-400 font-medium ml-1">just describe your workout</span>
+    </div>
+    <div class="flex gap-2">
+      <input id="nl-input" type="text"
+        placeholder='e.g. "did chest and back today"'
+        onkeydown="if(event.key==='Enter')handleNlParse()"
+        class="flex-1 text-xs px-3 py-2 rounded-xl border border-purple-200 bg-white
+               focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-400"
+        aria-label="Describe your workout in plain English"/>
+      <button onclick="handleNlParse()" aria-label="Parse workout"
+        class="px-3 py-2 text-white rounded-xl transition-all active:scale-90 flex-shrink-0"
+        style="background:#7c3aed">
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </button>
+    </div>
+    ${resultBlock}
+  </div>`;
+}
+
+function handleNlParse(){
+  const el=document.getElementById('nl-input');
+  if(!el||!el.value.trim())return;
+  const text=el.value.trim();
+  const wks=getDayWorkouts(focusedDay);
+  const parsed=parseNaturalLanguage(text);
+  nlPreview=parsed.filter(p=>!wks.find(w=>w.name===p.name));
+  nlLastQuery=text;
+  renderDayPanel();
+  setTimeout(()=>{const i=document.getElementById('nl-input');if(i)i.value=text;},0);
+}
+function handleNlConfirm(){
+  if(!nlPreview.length)return;
+  nlPreview.forEach(p=>addWorkout(focusedDay,{name:p.name,category:p.category}));
+  if(!isMarkedDone(focusedDay))addWorkout(focusedDay,{name:'Done',category:'Done'});
+  nlPreview=[];nlLastQuery='';
+  renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel();
+}
+function handleNlClear(){nlPreview=[];nlLastQuery='';renderDayPanel();}
+
+// ── STATE ──
+let currentDate=new Date(),focusedDay=new Date();
+let showMonth=false,selectedDate=null,expandedCat=null,expandedCatModal=null;
+let nlPreview=[],nlLastQuery=''; // natural-language log state
+
+// ── STORAGE ──
+const load=k=>{try{return JSON.parse(localStorage.getItem(k)||"{}")}catch{return{}}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+
+// ── DATE UTILS ──
+const dateKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const sameDay=(a,b)=>a.toDateString()===b.toDateString();
+const isToday=d=>sameDay(d,new Date());
+const addDays=(d,n)=>{const c=new Date(d);c.setDate(c.getDate()+n);return c};
+const dayIdx=d=>{const i=d.getDay();return i===0?6:i-1};
+function weekStart(d){const c=new Date(d);c.setDate(c.getDate()-dayIdx(c));c.setHours(0,0,0,0);return c}
+const getWeekDays=a=>{const ws=weekStart(a);return Array.from({length:7},(_,i)=>addDays(ws,i))};
+function getMonthDays(a){
+  const first=new Date(a.getFullYear(),a.getMonth(),1),last=new Date(a.getFullYear(),a.getMonth()+1,0);
+  const gs=weekStart(first),ld=last.getDay(),ge=addDays(last,ld===0?0:7-ld);
+  const days=[];let c=new Date(gs);while(c<=ge){days.push(new Date(c));c=addDays(c,1)}return days;
+}
+const isSameMonth=(d,a)=>d.getMonth()===a.getMonth()&&d.getFullYear()===a.getFullYear();
+function fmt(d,pat){
+  const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const DN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  return pat.replace("MMMM",MN[d.getMonth()]).replace("MMM",MS[d.getMonth()])
+            .replace("EEEE",DN[d.getDay()]).replace("yyyy",d.getFullYear()).replace(/\bd\b/,d.getDate());
+}
+
+// ── WORKOUT STORE ──
+const getDayWorkouts=d=>(load("wt_workouts")[dateKey(d)]||[]);
+const hasWorkout=d=>getDayWorkouts(d).length>0;
+function addWorkout(d,entry){
+  const data=load("wt_workouts"),k=dateKey(d);
+  if(!data[k])data[k]=[];
+  if(!data[k].find(w=>w.name===entry.name))data[k].push(entry);
+  save("wt_workouts",data);
+}
+function removeWorkout(d,name){
+  const data=load("wt_workouts"),k=dateKey(d);
+  if(data[k])data[k]=data[k].filter(w=>w.name!==name);
+  save("wt_workouts",data);
+}
+
+// ── SKIP STORE ──
+const isSkipped=d=>!!load("wt_skips")[dateKey(d)];
+function setSkip(d,on){const s=load("wt_skips");if(on)s[dateKey(d)]=true;else delete s[dateKey(d)];save("wt_skips",s)}
+
+// ── DONE HELPER ──
+const isMarkedDone=d=>getDayWorkouts(d).some(w=>w.name==="Done");
+
+// ── BODY MAP ──
+function getBodyMap(wks){
+  const cats=[...new Set(wks.map(w=>w.category))],has=c=>cats.includes(c);
+  if(has("Cardio")&&cats.length===1) return'<div class="w-14 h-24 flex items-center justify-center text-4xl">🏃</div>';
+  const UB=CAT_COLOR["Upper Body"],L=CAT_COLOR.Legs,C=CAT_COLOR.Core;
+  return`<svg viewBox="0 0 44 82" fill="none" class="w-14 h-24" role="img" aria-label="Muscles worked">
+    <ellipse cx="22" cy="7.5" rx="6.5" ry="7" fill="#cbd5e1"/>
+    <rect x="19.5" y="14" width="5" height="3.5" rx="1.5" fill="#cbd5e1"/>
+    <path d="M10 19 Q22 16 34 19 L35 36 Q22 39 9 36 Z" fill="${has("Upper Body")?UB+"cc":"#e2e8f0"}"/>
+    <rect x="3" y="18" width="6.5" height="17" rx="3" fill="${has("Upper Body")?"#93c5fd":"#e2e8f0"}"/>
+    <rect x="34.5" y="18" width="6.5" height="17" rx="3" fill="${has("Upper Body")?"#93c5fd":"#e2e8f0"}"/>
+    <rect x="13" y="37" width="18" height="11" rx="3" fill="${has("Core")?C:"#e2e8f0"}"/>
+    <rect x="11" y="49" width="10" height="25" rx="5" fill="${has("Legs")?L:"#e2e8f0"}"/>
+    <rect x="23" y="49" width="10" height="25" rx="5" fill="${has("Legs")?L:"#e2e8f0"}"/>
+  </svg>`;
+}
+const catDots=wks=>[...new Set(wks.map(w=>w.category))]
+  .map(c=>`<div style="background:${CAT_COLOR[c]}" class="w-1.5 h-1.5 rounded-full"></div>`).join("");
+
+// ── STREAK SUMMARY ──
+function renderSummary(){
+  const days=getWeekDays(currentDate),n=days.filter(hasWorkout).length;
+  document.getElementById("streak-count").textContent=n;
+  const circ=144.5;
+  document.getElementById("ring-fill").style.strokeDashoffset=circ-(circ*(n/7));
+  document.getElementById("streak-dots").innerHTML=days.map((d,i)=>{
+    const done=hasWorkout(d),skip=isSkipped(d),tod=isToday(d);
+    return`<div class="flex-1 flex flex-col items-center gap-1">
+      <div class="w-full h-1.5 rounded-full ${done?"bg-white":skip?"bg-amber-300":"bg-white/20"}"></div>
+      <span class="text-[9px] font-bold ${tod?"text-white":"text-white/40"}">${DAYS_1[i]}</span>
+    </div>`;
+  }).join("");
+}
+
+// ── WEEK LEGEND (scoped to focused day only) ──
+function renderWeekLegend(){
+  const wks=getDayWorkouts(focusedDay);
+  const realWks=wks.filter(w=>w.name!=="Done"); // exclude the Done sentinel
+  const showDoneOnly=wks.some(w=>w.name==="Done")&&realWks.length===0;
+  // if real workouts exist: show their categories; if only Done: show Done pill
+  const catPills=[...new Set(realWks.filter(w=>w.category!=="Cardio").map(w=>w.category))]
+    .map(c=>`<span class="flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1"
+        style="background:${CAT_COLOR[c]}18;color:${CAT_COLOR[c]}">${CAT_ICON[c]} ${c}</span>`);
+  const cardioPills=realWks.filter(w=>w.category==="Cardio")
+    .map(w=>`<span class="flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1"
+        style="background:${CAT_COLOR.Cardio}18;color:${CAT_COLOR.Cardio}">${CAT_ICON.Cardio} ${w.name}</span>`);
+  const donePill=showDoneOnly
+    ?[`<span class="flex items-center gap-1 text-[10px] font-bold rounded-full px-2.5 py-1"
+        style="background:#2a870318;color:#2a8703">✅ Done</span>`]
+    :[];
+  const all=[...catPills,...cardioPills,...donePill];
+  document.getElementById("week-legend").innerHTML=all.length
+    ?all.join("")
+    :`<span class="text-[11px] text-gray-400 italic">No workouts for this day</span>`;
+}
+
+// ── WEEK CHIPS ──
+function renderWeekChips(){
+  const days=getWeekDays(currentDate);
+  document.getElementById("chip-strip").innerHTML=days.map((day,i)=>{
+    const tod=isToday(day),worked=hasWorkout(day),skip=isSkipped(day),sel=sameDay(day,focusedDay);
+    const wks=getDayWorkouts(day);
+    const cls=sel?"chip-sel":worked?"chip-worked":skip?"chip-skip":tod?"chip-today":"chip-rest";
+    const indicator=worked?catDots(wks):skip?`<span class="text-[10px]">⊘</span>`:"";
+    const numColor=sel?"text-white":tod?"text-primary":worked?"text-success":skip?"text-amber-500":"text-gray-700";
+    const lblColor=sel?"text-white/60":tod&&!worked?"text-primary":skip?"text-amber-400":"text-gray-400";
+    return`<button onclick="selectDay('${dateKey(day)}')"
+      aria-label="${DAYS_L[i]} ${day.getDate()}${worked?" – logged":skip?" – skipped":""}" aria-pressed="${sel}"
+      class="flex-1 flex flex-col items-center py-2.5 px-0.5 rounded-2xl transition-all active:scale-90 cursor-pointer ${cls}">
+      <span class="text-[9px] font-bold uppercase ${lblColor}">${DAYS_1[i]}</span>
+      <span class="text-[17px] font-black leading-snug ${numColor}">${day.getDate()}</span>
+      <div class="flex gap-0.5 mt-1 h-[7px] items-center">${indicator}</div>
+    </button>`;
+  }).join("");
+}
+
+// ── ADD-WORKOUT BUILDER ──
+function buildCardioSection(wks,isModal){
+  const cc=CAT_COLOR.Cardio;
+  const onAdd=name=>isModal?`handleModalAdd('${name}','Cardio')`:`handleWeekAdd('${name}','Cardio')`;
+  const onRm=name=>isModal?`handleModalRemove('${name}')`:`handleWeekRemove('${name}')`;
+  const buttons=CARDIO_ITEMS.map(name=>{
+    const added=wks.some(w=>w.name===name);
+    const action=added?onRm(name):onAdd(name);
+    return`<button onclick="${action}" aria-pressed="${added}"
+      class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all active:scale-95
+        ${added?"border border-red-200 text-red-500 bg-red-50 hover:bg-red-100"
+               :"bg-white border border-gray-100 text-gray-700 hover:border-gray-300 hover:shadow-sm"}">
+      ${added
+        ?`<svg class="h-3 w-3 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+        :`<div class="w-2 h-2 rounded-full flex-shrink-0" style="background:${cc}"></div>`}
+      <span>${name}</span>
+    </button>`;
+  }).join("");
+  return`<div class="grid grid-cols-2 gap-1.5 pl-1 mb-1.5">${buttons}</div>`;
+}
+function buildAddSection(wks,openCat,isModal){
+  const done=wks.some(w=>w.name==="Done");
+  const onToggle=isModal?"handleModalToggleDone()":"handleWeekToggleDone()";
+  const markDoneBtn=`
+    <button onclick="${onToggle}" aria-pressed="${done}"
+      class="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl font-bold text-sm transition-all active:scale-95 mb-3
+        ${done?"bg-success text-white shadow-sm":"bg-green-50 border-2 border-dashed border-green-200 text-success hover:bg-green-100"}">
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+      </svg>
+      ${done?"Marked as Done ✔":"Mark as Done"}
+    </button>`;
+  const onAdd=(ex,cat)=>isModal?`handleModalAdd('${ex}','${cat}')`:`handleWeekAdd('${ex}','${cat}')`;
+  const onAcc=cat=>isModal?`toggleModalAcc('${cat}')`:`toggleWeekAcc('${cat}')`;
+  const catHtml=Object.entries(WORKOUT_HIERARCHY).map(([cat,exercises])=>{
+    const open=openCat===cat,cc=CAT_COLOR[cat];
+    const allDone=exercises.every(ex=>wks.some(w=>w.name===ex));
+    return`<div class="mb-1.5">
+      <button onclick="${onAcc(cat)}"
+        class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl border text-sm font-bold transition-all
+          ${open?"border-gray-200 bg-gray-50":"border-gray-100 bg-white hover:bg-gray-50"} ${allDone?"opacity-40":""}">
+        <div class="flex items-center gap-2">
+          <span>${CAT_ICON[cat]}</span>
+          <span style="color:${cc}">${cat}</span>
+          ${allDone?'<span class="text-[10px] text-gray-400 font-normal">all done ✓</span>':""}
+        </div>
+        <svg class="h-3.5 w-3.5 text-gray-300 chev ${open?"open":""}" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      </button>
+      <div class="acc pl-1 pt-1.5 ${open?"open":""}">
+        <div class="grid grid-cols-2 gap-1.5">
+          ${exercises.map(ex=>{
+            const added=wks.some(w=>w.name===ex);
+            return`<button ${added?"disabled":""} onclick="${onAdd(ex,cat)}"
+              class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-all
+                ${added?"bg-gray-50 text-gray-300 cursor-not-allowed border border-transparent"
+                       :"bg-white border border-gray-100 text-gray-700 hover:border-gray-300 hover:shadow-sm active:scale-95"}">
+              ${added
+                ?`<svg class="h-3 w-3 text-success flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+                :`<div class="w-2 h-2 rounded-full flex-shrink-0" style="background:${cc}"></div>`}
+              <span class="truncate">${ex}</span>
+            </button>`;
+          }).join("")}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  return markDoneBtn+catHtml+buildCardioSection(wks,isModal);
+}
+
+// ── DAY PANEL ──
+function renderDayPanel(){
+  const wks=getDayWorkouts(focusedDay),skip=isSkipped(focusedDay),isRest=wks.length===0;
+  const dayName=fmt(focusedDay,"EEEE"),dayDate=`${fmt(focusedDay,"MMM")} ${focusedDay.getDate()}`;
+
+  const chips=wks.map(w=>`
+    <div class="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold leading-none"
+      style="background:${CAT_COLOR[w.category]}18;color:${CAT_COLOR[w.category]}">
+      ${w.name}
+      <button onclick="handleWeekRemove('${w.name}')" aria-label="Remove ${w.name}" class="ml-0.5 opacity-50 hover:opacity-100">
+        <svg class="h-2.5 w-2.5" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>`).join("");
+
+  const skipBtn=`<button onclick="handleSkip()"
+    class="flex items-center gap-1.5 text-xs font-bold text-gray-500 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 hover:bg-gray-100 transition-colors active:scale-95">
+    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M4.93 4.93l14.14 14.14"/>
+    </svg>
+    Skip Day
+  </button>`;
+
+  const unskipBtn=`<button onclick="handleUnskip()"
+    class="flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 hover:bg-amber-100 transition-colors active:scale-95">
+    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+    </svg>
+    Remove Skip
+  </button>`;
+
+  const avatarEl=isRest&&!skip?'<div class="w-14 h-24 flex items-center justify-center text-3xl opacity-10">💤</div>'
+    :isRest&&skip?'<div class="w-14 h-24 flex items-center justify-center text-3xl">😴</div>'
+    :getBodyMap(wks);
+
+  const statusText=wks.length>0?""
+    :skip?'<p class="text-xs text-amber-500 font-medium mt-2">Marked as skip — no worries! 💪</p>'
+    :'<p class="text-xs text-gray-400 italic mt-2">Rest day — log a workout below 👇</p>';
+
+  document.getElementById("day-panel").innerHTML=`<div class="rise">
+    <div class="card overflow-hidden">
+      <div class="flex items-start gap-3 px-4 pt-4 pb-3 border-b border-gray-50">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-lg font-black text-gray-900">${dayName}</h3>
+            ${isToday(focusedDay)?'<span class="text-[10px] font-bold bg-primary text-white rounded-full px-2 py-0.5">Today</span>':""}
+            ${skip&&isRest?'<span class="text-[10px] font-bold bg-amber-100 text-amber-600 rounded-full px-2 py-0.5">⊘ Skipped</span>':""}
+          </div>
+          <p class="text-xs text-gray-400 font-medium mt-0.5">${dayDate}</p>
+          ${wks.length>0?`<div class="flex flex-wrap gap-1.5 mt-3">${chips}</div>`:statusText}
+        </div>
+        <div class="flex-shrink-0">${avatarEl}</div>
+      </div>
+      ${isRest?`<div class="px-4 pt-3 pb-1 flex gap-2">${skip?unskipBtn:skipBtn}</div>`:""}
+      <div class="px-4 py-3">
+        ${buildNLSection()}
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">${isRest?"Log a workout":"Add more"}</p>
+        ${buildAddSection(wks,expandedCat,false)}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderWeekView(){renderWeekChips();renderWeekLegend();renderDayPanel()}
+
+// ── WEEK ACTIONS ──
+function selectDay(key){
+  const[y,m,d]=key.split("-").map(Number);focusedDay=new Date(y,m-1,d);expandedCat=null;
+  renderWeekChips();renderWeekLegend();renderDayPanel();
+}
+function handleWeekAdd(name,cat){
+  addWorkout(focusedDay,{name,category:cat});
+  // auto-mark Done when any workout is logged
+  if(!isMarkedDone(focusedDay))addWorkout(focusedDay,{name:"Done",category:"Done"});
+  renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel();
+}
+function handleWeekRemove(name){removeWorkout(focusedDay,name);renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel()}
+function toggleWeekAcc(cat){expandedCat=expandedCat===cat?null:cat;renderDayPanel()}
+function handleSkip(){setSkip(focusedDay,true);renderSummary();renderWeekChips();renderDayPanel()}
+function handleUnskip(){setSkip(focusedDay,false);renderSummary();renderWeekChips();renderDayPanel()}
+function handleWeekToggleDone(){
+  if(isMarkedDone(focusedDay))removeWorkout(focusedDay,"Done");
+  else addWorkout(focusedDay,{name:"Done",category:"Done"});
+  renderSummary();renderWeekLegend();renderWeekChips();renderDayPanel();
+}
+function handleModalSkip(){setSkip(selectedDate,true);renderModal();}
+function handleModalUnskip(){setSkip(selectedDate,false);renderModal();}
+function handleModalToggleDone(){
+  if(isMarkedDone(selectedDate))removeWorkout(selectedDate,"Done");
+  else addWorkout(selectedDate,{name:"Done",category:"Done"});
+  renderModal();
+}
+
+
+// ── MONTH VIEW ──
+function renderMonthView(){
+  document.getElementById("month-headers").innerHTML=
+    DAYS_L.map(d=>`<div class="text-center text-[10px] font-bold text-gray-400 py-1">${d}</div>`).join("");
+  const days=getMonthDays(currentDate);
+  document.getElementById("month-grid").innerHTML=days.map(day=>{
+    const tod=isToday(day),worked=hasWorkout(day),dimmed=!isSameMonth(day,currentDate),skip=isSkipped(day);
+    const wks=getDayWorkouts(day);
+    // mirror exact same colour logic as week chips
+    const bg   =worked?"#f0fdf4" :skip?"#fffbeb":"#f8fafc";
+    const bdr  =worked?"#86efac" :skip?"#fcd34d":"#f1f5f9";
+    const numClr=tod ?"#0053e2" :worked?"#2a8703":skip?"#f59e0b":"#374151";
+    return`<button onclick="openModal('${dateKey(day)}')"
+      style="background:${bg};border:1.5px solid ${bdr}" aria-label="${fmt(day,"EEEE")} ${day.getDate()}"
+      class="rounded-2xl flex flex-col items-center justify-center min-h-[3.2rem] gap-0.5 cursor-pointer transition-all active:scale-90
+        ${dimmed?"opacity-20":""} ${tod?"ring-2 ring-primary ring-offset-1":""} hover:shadow-md">
+      <span style="color:${numClr}" class="font-black text-sm leading-none">${day.getDate()}</span>
+      <div class="flex gap-0.5 min-h-[5px] mt-0.5">${worked?catDots(wks):skip?'<span class="text-[8px]">⊘</span>':""}</div>
+    </button>`;
+  }).join("");
+}
+
+// ── MONTH MODAL ──
+function openModal(key){
+  const[y,m,d]=key.split("-").map(Number);selectedDate=new Date(y,m-1,d);expandedCatModal=null;
+  renderModal();
+  document.getElementById("modal-overlay").classList.replace("hidden","flex");
+  document.body.style.overflow="hidden";
+}
+function closeModal(e){
+  if(e&&e.target!==document.getElementById("modal-overlay"))return;
+  selectedDate=null;expandedCatModal=null;
+  document.getElementById("modal-overlay").classList.replace("flex","hidden");
+  document.body.style.overflow="";renderMonthView();
+}
+function renderModal(){
+  if(!selectedDate)return;
+  const wks=getDayWorkouts(selectedDate);
+  const skip=isSkipped(selectedDate);
+  const isRest=wks.length===0;
+  // desc
+  const desc=wks.length?`${wks.length} workout${wks.length>1?"s":""} logged`
+    :skip?"Marked as skipped":"No workouts yet";
+  document.getElementById("modal-title").textContent=`${fmt(selectedDate,"EEEE")}, ${fmt(selectedDate,"MMM")} ${selectedDate.getDate()}`;
+  document.getElementById("modal-desc").textContent=desc;
+  // workout chips — show Done entry with special green banner
+  document.getElementById("modal-workouts").innerHTML=wks.map(w=>{
+    const isDone=w.name==="Done";
+    return`<div class="flex items-center justify-between rounded-2xl px-3 py-2.5 border
+      ${isDone?"border-green-200 bg-green-50":"border-gray-100 bg-gray-50"}">
+      <div>
+        <p class="text-sm font-bold ${isDone?"text-success":"text-gray-900"}">${isDone?"✅ Worked out today":w.name}</p>
+        ${!isDone?`<p class="text-xs font-semibold" style="color:${CAT_COLOR[w.category]}">${CAT_ICON[w.category]} ${w.category}</p>`:""}
+      </div>
+      <button onclick="handleModalRemove('${w.name}')" aria-label="Remove ${w.name}"
+        class="h-8 w-8 flex items-center justify-center rounded-full transition-colors
+          ${isDone?"hover:bg-green-100 text-green-300 hover:text-green-600":"hover:bg-red-50 text-red-300 hover:text-red-500"}">
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>
+        </svg>
+      </button>
+    </div>`;
+  }).join("");
+  // skip row — mirrors week panel (only when no specific workouts logged)
+  const skipBtn=`<button onclick="handleModalSkip()"
+    class="flex items-center gap-1.5 text-xs font-bold text-gray-500 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 hover:bg-gray-100 transition-colors active:scale-95">
+    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M4.93 4.93l14.14 14.14"/>
+    </svg>Skip Day</button>`;
+  const unskipBtn=`<button onclick="handleModalUnskip()"
+    class="flex items-center gap-1.5 text-xs font-bold text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 hover:bg-amber-100 transition-colors active:scale-95">
+    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+    </svg>Remove Skip</button>`;
+  document.getElementById("modal-skip-row").innerHTML=
+    isRest?`<div class="flex gap-2 pt-1">${skip?unskipBtn:skipBtn}</div>`:"";
+  document.getElementById("modal-add").innerHTML=buildAddSection(wks,expandedCatModal,true);
+}
+function handleModalAdd(name,cat){
+  addWorkout(selectedDate,{name,category:cat});
+  // auto-mark Done when any workout is logged
+  if(!isMarkedDone(selectedDate))addWorkout(selectedDate,{name:"Done",category:"Done"});
+  renderModal();
+}
+function handleModalRemove(name){removeWorkout(selectedDate,name);renderModal()}
+function toggleModalAcc(cat){expandedCatModal=expandedCatModal===cat?null:cat;renderModal()}
+
+// ── WEIGHTS SHEET ──
+function openWeights(){
+  renderWeightList();
+  document.getElementById("weights-overlay").classList.replace("hidden","flex");
+  document.body.style.overflow="hidden";
+}
+function closeWeights(e){
+  if(e&&e.target!==document.getElementById("weights-overlay"))return;
+  document.getElementById("weights-overlay").classList.replace("flex","hidden");
+  document.body.style.overflow="";
+}
+function renderWeightList(){
+  const w=load("wt_weights");
+  document.getElementById("weight-list").innerHTML=WEIGHT_EXERCISES.map(ex=>{
+    const r=w[ex]||{weight:"",unit:"lbs"};
+    return`<div class="flex items-center gap-2">
+      <span class="text-sm font-semibold text-gray-700 flex-1 truncate">${ex}</span>
+      <input type="number" min="0" placeholder="0" value="${r.weight}" aria-label="${ex} weight"
+        onchange="setWt('${ex}',this.value)"
+        class="w-20 h-8 text-sm text-center border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 font-semibold"/>
+      <button onclick="toggleWtUnit('${ex}')"
+        class="h-8 w-10 text-[11px] rounded-xl font-bold transition-colors flex-shrink-0
+          ${r.unit==="kg"?"bg-gray-100 text-gray-600 border border-gray-200":"bg-primary text-white"}">
+        ${r.unit}
+      </button>
+    </div>`;
+  }).join("");
+}
+function setWt(ex,val){const w=load("wt_weights");if(!w[ex])w[ex]={weight:0,unit:"lbs"};w[ex].weight=Number(val);save("wt_weights",w)}
+function toggleWtUnit(ex){const w=load("wt_weights");if(!w[ex])w[ex]={weight:0,unit:"lbs"};w[ex].unit=w[ex].unit==="kg"?"lbs":"kg";save("wt_weights",w);renderWeightList()}
+
+// ── NAVIGATION ──
+function navigate(dir){
+  if(showMonth)currentDate=new Date(currentDate.getFullYear(),currentDate.getMonth()+dir,1);
+  else{const wd=dayIdx(focusedDay);currentDate=addDays(currentDate,dir*7);focusedDay=addDays(weekStart(currentDate),wd)}
+  renderAll();
+}
+function toggleView(){
+  showMonth=!showMonth;
+  document.getElementById("week-view").classList.toggle("hidden",showMonth);
+  document.getElementById("month-view").classList.toggle("hidden",!showMonth);
+  document.getElementById("toggle-label").textContent=showMonth?"Week view":"Month view";
+  document.getElementById("toggle-icon").style.transform=showMonth?"rotate(180deg)":"";
+  renderAll();
+}
+function renderNavLabel(){
+  const el=document.getElementById("nav-label");
+  if(showMonth){el.textContent=fmt(currentDate,"MMMM yyyy");return}
+  const d=getWeekDays(currentDate);
+  el.textContent=`${fmt(d[0],"MMM")} ${d[0].getDate()} – ${fmt(d[6],"MMM")} ${d[6].getDate()}, ${d[6].getFullYear()}`;
+}
+function renderAll(){renderSummary();renderNavLabel();showMonth?renderMonthView():renderWeekView()}
+
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();closeWeights()}});
+focusedDay=new Date();
+renderAll();
+</script>
+</body>
+</html>
