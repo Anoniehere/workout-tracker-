@@ -8,7 +8,7 @@
 
 <br>
 
-[![Live Demo](https://img.shields.io/badge/Try%20the%20Live%20Demo-%F0%9F%9A%80-0053e2?style=for-the-badge)](https://Anoniehere.github.io/workout-tracker)
+[![Live Demo](https://img.shields.io/badge/Try%20the%20Live%20Demo-%F0%9F%9A%80-0053e2?style=for-the-badge)](https://Anoniehere.github.io/workout-tracker-)
 &nbsp;
 [![License: MIT](https://img.shields.io/badge/License-MIT-gray?style=for-the-badge)](LICENSE)
 
@@ -228,7 +228,7 @@ cd workout-tracker
 open index.html
 ```
 
-Or just **[open the live demo](https://Anoniehere.github.io/workout-tracker)** — no setup needed.
+Or just **[open the live demo](https://Anoniehere.github.io/workout-tracker-)** — no setup needed.
 
 ---
 
