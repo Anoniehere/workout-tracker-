@@ -8,7 +8,7 @@
 
 <br>
 
-[![Live Demo](https://img.shields.io/badge/Try%20the%20Live%20Demo-%F0%9F%9A%80-0053e2?style=for-the-badge)](https://asthadhawan.github.io/workout-tracker)
+[![Live Demo](https://img.shields.io/badge/Try%20the%20Live%20Demo-%F0%9F%9A%80-0053e2?style=for-the-badge)](https://Anoniehere.github.io/workout-tracker)
 &nbsp;
 [![License: MIT](https://img.shields.io/badge/License-MIT-gray?style=for-the-badge)](LICENSE)
 
@@ -223,12 +223,12 @@ This prototype answered the core question I had — *does natural language input
 ## Run it locally
 
 ```bash
-git clone https://github.com/asthadhawan/workout-tracker.git
+git clone https://github.com/Anoniehere/workout-tracker.git
 cd workout-tracker
 open index.html
 ```
 
-Or just **[open the live demo](https://asthadhawan.github.io/workout-tracker)** — no setup needed.
+Or just **[open the live demo](https://Anoniehere.github.io/workout-tracker)** — no setup needed.
 
 ---
 
@@ -238,7 +238,7 @@ Built by **[Astha Dhawan](https://www.linkedin.com/in/asthadhawan)** · Staff Pr
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0077B5?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/asthadhawan)
 &nbsp;
-[![GitHub](https://img.shields.io/badge/GitHub-Follow-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/asthadhawan)
+[![GitHub](https://img.shields.io/badge/GitHub-Follow-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/Anoniehere)
 
 <br>
 
