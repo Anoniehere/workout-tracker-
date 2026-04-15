@@ -94,10 +94,33 @@ Built mobile-first since that's where gyms are, but it sits cleanly on desktop t
 
 ---
 
+### Your body tells you what you worked
+
+Every time you log a session, a small avatar in the corner of your day card lights up — visually, instantly — to show exactly which muscle groups you hit.
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><img src="docs/body-map-upper.png" alt="Upper body day — torso and arms lit in blue" width="290"><br><sub><b>Upper body day</b> — chest, back, shoulders</sub></td>
+<td align="center"><img src="docs/body-map-legs.png" alt="Leg day — legs lit in purple" width="290"><br><sub><b>Leg day</b> — quads, hamstrings, glutes</sub></td>
+<td align="center"><img src="docs/body-map-avatar.png" alt="Full body day — all muscle groups lit" width="290"><br><sub><b>Full body day</b> — everything firing</sub></td>
+</tr>
+</table>
+</div>
+
+<br>
+
+Each zone maps to a category — **blue** for upper body (torso + arms), **purple** for legs, **amber** for core. When a zone is unworked it stays a soft gray. No explanation needed. You glance at it and immediately know if you've been neglecting legs for three weeks.
+
+This is the feature I'm most proud of — and the one I've never seen done this simply in another tracking app. Most apps show you tables of sets and reps. This one shows you a person. It takes zero cognitive effort to read.
+
+The gamification angle is subtle but real: every time you finish a workout and see one more zone light up, there's a tiny hit of satisfaction. Log enough days and you start *wanting* to hit the zones that are still gray.
+
+---
+
 ### Everything else
 
 - **Weight log** — track working weights per exercise with lbs/kg toggle, so you never blank at the rack
-- **Body map** — an SVG diagram that lights up the muscle groups you worked (upper body in blue, legs in purple, core in amber)
 - **Skip Day** — mark rest days explicitly; rest is a training decision, not a gap
 - **Mark as Done** — log a workout without categorising it, for when you just want credit
 - **No account, no server** — everything lives in `localStorage`; open the URL and you're in
@@ -107,15 +130,31 @@ Built mobile-first since that's where gyms are, but it sits cleanly on desktop t
 ## The decisions that shaped it
 
 <details>
-<summary><b>Why not just call an LLM?</b></summary>
+<summary><b>How does the natural language parsing actually work — and why not just use an LLM?</b></summary>
 
 <br>
 
-The obvious 2025 answer would be: drop an OpenAI API call into the NL input and let GPT-4o figure it out. I thought about it seriously.
+When you type `"chest and back"`, the app doesn't *think* about what you mean. It looks it up in a pre-written dictionary of ~60 entries baked directly into the browser — no server involved. Each entry says: *if someone types this phrase, they mean these exercises.*
 
-The reason I didn't: this app gets opened mid-workout, often on gym WiFi that's barely working. A 500ms API round-trip with a loading spinner in that moment is a UX failure. A rule-based alias table resolves in zero milliseconds, works offline, and covers 90%+ of the vocabulary anyone actually uses at the gym. The 10% edge cases land in a custom "Other" category — not an error screen.
+A few real examples from the code:
 
-The LLM would've been more impressive in a demo. The alias table is better for the actual user.
+```
+"leg day"     →  Sumo Squat, RDL, Hip Thrust, Leg Press
+"push day"    →  Chest Press, Shoulder Press
+"pull day"    →  Back, Lat Pulldown
+"rdl"         →  Romanian Deadlift
+"upper body"  →  Chest Press, Back, Lat Pulldown, Shoulder Press
+```
+
+It scans your input for the **longest matching phrase first** — so `"shoulder press"` is always found before just `"shoulder"` alone, preventing partial mismatches. If nothing in the dictionary matches, it pulls out any real English words and saves them as a custom `Other` workout instead of failing silently. So `"swimming"` or `"hotel gym stuff"` still get logged.
+
+**Why not just call GPT-4o?** Two reasons:
+
+1. **Latency.** This app gets opened mid-workout, often on gym WiFi that's barely functional. An LLM call means sending your text to a remote server and waiting 400–900ms for a response. That's a spinner in a moment when you just want to log and leave. The dictionary runs in the browser and responds in *zero* milliseconds.
+
+2. **Fitness vocabulary is finite.** People don't invent new gym exercises every day. A well-curated list of 60+ phrases covers the vast majority of what anyone would actually type. The LLM would've added impressive-sounding AI with real latency and real cost, for a marginal accuracy gain on a bounded vocabulary. That's not a good trade.
+
+The LLM would be more impressive in a pitch deck. The dictionary is better for the person standing in the gym.
 
 </details>
 
